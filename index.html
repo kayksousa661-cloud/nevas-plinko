@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nevas Plinko</title>
+<style>
+:root{--bg:#090510;--panel:#160c22;--purple:#a855f7;--light:#e8caff;--muted:#b69acb}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#32104d 0,#090510 55%);color:#f6eaff;font:15px system-ui,Arial,sans-serif;min-height:100vh}
+header{max-width:1050px;margin:auto;padding:22px 18px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#c084fc,#6b21a8);display:grid;place-items:center;font-size:24px;box-shadow:0 0 25px #a855f788}
+h1{font-size:21px;letter-spacing:1.5px;margin:0;color:#e9c8ff}.sub{font-size:10px;color:var(--muted);letter-spacing:2px}
+.pill{border:1px solid #64358a;background:#1b1028;border-radius:99px;padding:8px 13px;color:#d9b4f7;font-size:12px}
+main{max-width:1050px;margin:12px auto;padding:0 18px 35px;display:grid;grid-template-columns:1.5fr .8fr;gap:18px}
+.panel{background:linear-gradient(150deg,#1b1028,#100918);border:1px solid #48235f;border-radius:20px;padding:18px;box-shadow:0 15px 50px #0007}
+h2{font-size:17px;margin:0 0 5px;color:#f0dcff}.muted{color:var(--muted);font-size:12px}
+canvas{width:100%;height:auto;display:block;margin:8px auto 0;background:radial-gradient(ellipse at center,#1c0e2a,#100817 72%);border-radius:15px;border:1px solid #3c2051;touch-action:manipulation}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px}.stat{background:#21122f;border:1px solid #432458;border-radius:13px;padding:13px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:25px;color:#e4baff;margin-top:3px}
+button{border:0;border-radius:12px;background:linear-gradient(135deg,#b45cff,#7626b5);color:white;font-weight:750;padding:13px 16px;cursor:pointer;box-shadow:0 5px 20px #8b32ce44}button:disabled{opacity:.45;cursor:not-allowed}
+.controls{display:grid;gap:11px;margin-top:14px}label{font-size:12px;color:#d7bce9}input{width:100%;margin-top:6px;background:#0d0714;border:1px solid #593574;border-radius:10px;padding:11px;color:white;font:inherit}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.notice{background:#1d1028;border:1px solid #48265e;padding:12px;border-radius:12px;color:#cdb4df;font-size:11px;line-height:1.5;margin-top:12px}
+.history{margin-top:14px;max-height:245px;overflow:auto}.entry{display:flex;justify-content:space-between;border-bottom:1px solid #392044;padding:9px 2px;font-size:12px;color:#d8c3e7}.win{color:#d7a5ff}
+footer{text-align:center;color:#876b9a;font-size:11px;padding:10px 18px 28px}
+@media(max-width:760px){main{grid-template-columns:1fr}.panel{padding:14px}header{padding-top:16px}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">●</div><div><h1>NEVAS PLINKO</h1><div class="sub">ARCADE EXPERIENCE</div></div></div><div class="pill">● MODO ARCADE</div></header>
+<main>
+<section class="panel"><div class="row"><div><h2>Plinko Arena</h2><div class="muted">Solte a bolinha e veja onde ela chega.</div></div><div class="pill">MOEDAS VIRTUAIS</div></div>
+<canvas id="game" width="720" height="570" aria-label="Tabuleiro Plinko"></canvas>
+<div class="row" style="margin-top:12px"><span class="muted" id="status">Pronto para jogar.</span><strong id="last" class="win">—</strong></div>
+<div class="notice">Este é um jogo de demonstração com pontos virtuais locais. Não aceita depósitos, não realiza saques e os pontos não têm valor monetário.</div></section>
+<aside>
+<div class="panel"><div class="stats"><div class="stat"><small>SEUS PONTOS</small><strong id="balance">1.000</strong></div><div class="stat"><small>PARTIDAS</small><strong id="plays">0</strong></div></div>
+<h2>Configurar partida</h2><div class="controls"><label>Usar pontos por rodada<input id="stake" type="number" min="1" max="100" value="10"></label><button id="drop">◉ SOLTAR BOLINHA</button><button id="reset" style="background:#30203e;box-shadow:none">Reiniciar pontos de demonstração</button></div>
+<div class="notice">Os pontos são guardados somente neste navegador. Limpar os dados do navegador pode apagar o progresso.</div>
+<h2 style="margin-top:20px">Histórico recente</h2><div class="history" id="history"><div class="muted">Nenhuma partida ainda.</div></div></div>
+</aside></main><footer>NEVAS PLINKO © 2026 · PROTÓTIPO ARCADE</footer>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let balance=Number(localStorage.getItem('np_balance')||1000),plays=Number(localStorage.getItem('np_plays')||0),history=JSON.parse(localStorage.getItem('np_history')||'[]');
+let balls=[],busy=false,pegs=[],bins=[0.5,0.8,1,1.5,2,1.5,1,0.8,0.5];
+const rows=9,top=55,dy=43,dx=57,cx=360;
+for(let r=0;r<rows;r++){let count=r+3,start=cx-(count-1)*dx/2;for(let i=0;i<count;i++)pegs.push({x:start+i*dx,y:top+r*dy});}
+function fmt(n){return Math.floor(n).toLocaleString('pt-BR')}
+function save(){localStorage.setItem('np_balance',balance);localStorage.setItem('np_plays',plays);localStorage.setItem('np_history',JSON.stringify(history.slice(0,12)));renderUI()}
+function renderUI(){$('balance').textContent=fmt(balance);$('plays').textContent=plays;$('history').innerHTML=history.length?history.slice(0,10).map(h=>`<div class="entry"><span>${h.time}</span><b class="win">${h.label}</b></div>`).join(''):'<div class="muted">Nenhuma partida ainda.</div>'}
+function draw(){ctx.clearRect(0,0,720,570);ctx.save();
+ctx.strokeStyle='#3d2253';ctx.lineWidth=1;ctx.strokeRect(8,8,704,554);
+pegs.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#b45cff';ctx.shadowColor='#a855f7';ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0});
+let y0=455,w=68;bins.forEach((m,i)=>{let x=54+i*68;ctx.fillStyle='#251336';ctx.strokeStyle='#a855f7';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y0,w-3,58,8);ctx.fill();ctx.stroke();ctx.fillStyle='#ead0ff';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText(m+'x',x+(w-3)/2,y0+35)});
+balls.forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,9,0,Math.PI*2);let g=ctx.createRadialGradient(b.x-3,b.y-4,1,b.x,b.y,10);g.addColorStop(0,'#fff');g.addColorStop(.45,'#e5b7ff');g.addColorStop(1,'#8b2bd1');ctx.fillStyle=g;ctx.shadowColor='#d58aff';ctx.shadowBlur=17;ctx.fill();ctx.shadowBlur=0});ctx.restore()}
+let anim=null;
+function frame(){let active=false;for(let b of balls){if(b.done)continue;active=true;b.vy+=.22;b.x+=b.vx;b.y+=b.vy;
+for(const p of pegs){let dx1=b.x-p.x,dy1=b.y-p.y,d=Math.hypot(dx1,dy1);if(d<14&&d>0){let nx=dx1/d,ny=dy1/d;b.x=p.x+nx*14;b.y=p.y+ny*14;b.vx+=nx*(Math.random()*.8-.4);b.vx=Math.max(-3.4,Math.min(3.4,b.vx));b.vy=Math.max(1.1,b.vy*.78);}}
+if(b.y>446){b.done=true;let idx=Math.max(0,Math.min(8,Math.floor((b.x-54)/68)));let mult=bins[idx],earned=Math.round(b.stake*mult);balance+=earned;plays++;let label=`+${earned} pts (${mult}x)`;history.unshift({time:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),label});$('last').textContent=label;$('status').textContent='Rodada concluída.';save();}
+if(b.x<20){b.x=20;b.vx=Math.abs(b.vx)}if(b.x>700){b.x=700;b.vx=-Math.abs(b.vx)}
+}balls=balls.filter(b=>!b.done);draw();if(active||balls.length)anim=requestAnimationFrame(frame);else{busy=false;$('drop').disabled=false}}
+function drop(){if(busy)return;let stake=Math.floor(Number($('stake').value));if(!Number.isFinite(stake)||stake<1||stake>100){$('status').textContent='Escolha de 1 a 100 pontos.';return}if(balance<stake){$('status').textContent='Pontos insuficientes. Reinicie a demonstração para testar.';return}
+balance-=stake;save();balls.push({x:cx+(Math.random()-.5)*12,y:20,vx:(Math.random()-.5)*1.1,vy:1,stake,done:false});busy=true;$('drop').disabled=true;$('status').textContent='Bolinha em movimento…';if(anim)cancelAnimationFrame(anim);frame()}
+$('drop').addEventListener('click',drop);$('reset').addEventListener('click',()=>{if(busy)return;balance=1000;plays=0;history=[];save();$('last').textContent='—';$('status').textContent='Pontos reiniciados.'});
+renderUI();draw();
+</script></body></html>
